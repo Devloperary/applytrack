@@ -1,69 +1,100 @@
-import Image from "next/image";
+import { Suspense } from "react";
+import { connection } from "next/server";
+import { auth } from "@clerk/nextjs/server";
+import { connectDB } from "@/lib/db";
+import { Application } from "@/models/Application";
+import { Reminder } from "@/models/Reminder";
+import { STATUSES, type Status, type ReminderType } from "@/lib/constants";
+import { addDays, daysBetween, startOfTodayUTC } from "@/lib/dates";
+import type { ApplicationCard, ReminderItem } from "@/lib/types";
+import { AppHeader } from "@/components/app-header";
+import { AddApplicationDialog } from "@/components/add-application-dialog";
+import { TestDigestButton } from "@/components/test-digest-button";
+import { StatsRow } from "@/components/stats-row";
+import { UpcomingReminders } from "@/components/upcoming-reminders";
+import { KanbanBoard } from "@/components/kanban-board";
 
 export default function Home() {
   return (
-    <div className="flex flex-col flex-1 items-center justify-center bg-zinc-50 font-sans dark:bg-black">
-      <main className="flex flex-1 w-full max-w-3xl flex-col items-center justify-between py-32 px-16 bg-white dark:bg-black sm:items-start">
-        <Image
-          className="dark:invert h-5 w-[100px]"
-          src="/next.svg"
-          alt="Next.js logo"
-          width={100}
-          height={20}
-          priority
-        />
-        <div className="flex flex-col items-center gap-6 text-center sm:items-start sm:text-left">
-          <h1 className="max-w-xs text-3xl font-semibold leading-10 tracking-tight text-black dark:text-zinc-50">
-            To get started, edit the{" "}
-            <code className="rounded bg-black/[.06] px-1.5 py-0.5 font-mono text-[0.9em] dark:bg-white/[.08]">
-              page.tsx
-            </code>{" "}
-            file.
-          </h1>
-          <p className="max-w-md text-lg leading-8 text-zinc-600 dark:text-zinc-400">
-            Looking for a starting point or more instructions? Head over to{" "}
-            <a
-              href="https://vercel.com/templates?framework=next.js&utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-              className="font-medium text-zinc-950 dark:text-zinc-50"
-            >
-              Templates
-            </a>{" "}
-            or the{" "}
-            <a
-              href="https://nextjs.org/learn?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-              className="font-medium text-zinc-950 dark:text-zinc-50"
-            >
-              Learning
-            </a>{" "}
-            center.
-          </p>
+    <>
+      <AppHeader />
+      <main className="mx-auto max-w-[1600px] space-y-6 px-6 py-8">
+        <div className="flex flex-wrap items-end justify-between gap-4">
+          <div>
+            <h1 className="text-2xl font-semibold tracking-tight">Applications</h1>
+            <p className="text-sm text-muted-foreground">Track every opportunity from wishlist to offer.</p>
+          </div>
+          <div className="flex gap-2">
+            <TestDigestButton />
+            <AddApplicationDialog />
+          </div>
         </div>
-        <div className="flex flex-col gap-4 text-base font-medium sm:flex-row">
-          <a
-            className="flex h-12 w-full items-center justify-center gap-2 rounded-full bg-foreground px-5 text-background transition-colors hover:bg-[#383838] dark:hover:bg-[#ccc] md:w-[158px]"
-            href="https://vercel.com/new?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            <Image
-              className="dark:invert h-[14px] w-4"
-              src="/vercel.svg"
-              alt="Vercel logomark"
-              width={16}
-              height={14}
-            />
-            Deploy Now
-          </a>
-          <a
-            className="flex h-12 w-full items-center justify-center rounded-full border border-solid border-black/[.08] px-5 transition-colors hover:border-transparent hover:bg-black/[.04] dark:border-white/[.145] dark:hover:bg-[#1a1a1a] md:w-[158px]"
-            href="https://nextjs.org/docs?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            Documentation
-          </a>
-        </div>
+
+        <Suspense fallback={<DashboardSkeleton />}>
+          <Dashboard />
+        </Suspense>
       </main>
+    </>
+  );
+}
+
+async function Dashboard() {
+  await connection();
+  const { userId, redirectToSignIn } = await auth();
+  if (!userId) return redirectToSignIn();
+
+  await connectDB();
+  const today = startOfTodayUTC();
+
+  const [apps, reminders] = await Promise.all([
+    Application.find({ userId })
+      .select("company role status order deadline location jobUrl")
+      .sort({ order: 1 })
+      .lean(),
+    Reminder.find({ userId, done: false, dueAt: { $lte: addDays(today, 7) } })
+      .sort({ dueAt: 1 })
+      .limit(12)
+      .lean(),
+  ]);
+
+  const cards: ApplicationCard[] = apps.map((a) => ({
+    id: String(a._id),
+    company: a.company,
+    role: a.role,
+    status: a.status as Status,
+    location: a.location ?? null,
+    jobUrl: a.jobUrl ?? null,
+    deadline: a.deadline ? a.deadline.toISOString() : null,
+    daysLeft: a.deadline ? daysBetween(today, a.deadline) : null,
+  }));
+
+  const companyById = new Map(cards.map((c) => [c.id, c.company]));
+  const upcoming: ReminderItem[] = reminders.map((r) => ({
+    id: String(r._id),
+    title: r.title,
+    type: r.type as ReminderType,
+    company: companyById.get(String(r.applicationId)) ?? "",
+    daysLeft: daysBetween(today, r.dueAt),
+  }));
+
+  return (
+    <div className="space-y-6">
+      <StatsRow cards={cards} />
+      <UpcomingReminders items={upcoming} />
+      <KanbanBoard cards={cards} />
+    </div>
+  );
+}
+
+function DashboardSkeleton() {
+  return (
+    <div className="space-y-6">
+      <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
+        {[0, 1, 2, 3].map((i) => <div key={i} className="h-[88px] animate-pulse rounded-xl border bg-card" />)}
+      </div>
+      <div className="flex gap-4 overflow-hidden">
+        {STATUSES.map((s) => <div key={s} className="h-64 min-w-[240px] flex-1 animate-pulse rounded-xl bg-muted/60" />)}
+      </div>
     </div>
   );
 }
