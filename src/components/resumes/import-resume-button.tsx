@@ -5,48 +5,10 @@ import { useRouter } from "next/navigation";
 import { useRef, useState } from "react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
+import { extractPdfText } from "@/lib/pdf-text";
 
 const MAX_BYTES = 5 * 1024 * 1024;
 const MAX_PAGES = 5;
-
-async function extractPdfText(file: File): Promise<string> {
-  const pdfjs = await import("pdfjs-dist");
-  if (!pdfjs.GlobalWorkerOptions.workerSrc) {
-    pdfjs.GlobalWorkerOptions.workerSrc = "/pdf.worker.min.mjs";
-  }
-
-  const data = new Uint8Array(await file.arrayBuffer());
-  const loadingTask = pdfjs.getDocument({ data });
-
-  try {
-    const doc = await loadingTask.promise;
-    const pages: string[] = [];
-    for (let p = 1; p <= Math.min(doc.numPages, MAX_PAGES); p++) {
-      const page = await doc.getPage(p);
-      const content = await page.getTextContent();
-      const lines: string[] = [];
-      let line = "";
-      for (const item of content.items as Array<{ str?: unknown; hasEOL?: boolean }>) {
-        if (typeof item.str !== "string") continue;
-        line += item.str;
-        if (item.hasEOL) {
-          lines.push(line);
-          line = "";
-        }
-      }
-      if (line) lines.push(line);
-      pages.push(lines.join("\n"));
-    }
-    return pages.join("\n\n");
-  } finally {
-    // Cleanup must never turn a successful read into an error.
-    try {
-      void loadingTask.destroy();
-    } catch {
-      /* ignore */
-    }
-  }
-}
 
 type Phase = "idle" | "reading" | "parsing";
 
@@ -69,14 +31,14 @@ export function ImportResumeButton() {
       setPhase("reading");
       let text: string;
       try {
-        text = await extractPdfText(file);
+        ({ text } = await extractPdfText(await file.arrayBuffer(), MAX_PAGES));
       } catch (err) {
         console.error("[import] pdf.js failed", err);
         const e = err as { name?: string; message?: string };
         toast.error(
           e?.name === "PasswordException"
             ? "Password-protected PDFs aren't supported"
-            : `Couldn't open this PDF: ${e?.name ?? "Error"}: ${e?.message ?? String(err)}`,
+            : `Couldn't open this PDF: ${e?.message ?? String(err)}`,
           { duration: 10000 },
         );
         return;
