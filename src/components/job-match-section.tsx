@@ -1,20 +1,40 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import Link from "next/link";
 import { Loader2, Sparkles } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { cn } from "@/lib/utils";
-import type { MatchDTO } from "@/lib/validations/match";
+import type { MatchDTO, MatchSource } from "@/lib/validations/match";
+import type { ResumeOptionDTO } from "@/lib/resume-types";
 
-export function JobMatchSection({ applicationId }: { applicationId: string }) {
+const TEXT = "text"; // "paste plain text" option in the picker
+
+const selectClass =
+  "h-9 w-full rounded-md border border-input bg-transparent px-3 text-sm shadow-xs outline-none focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50";
+
+type Props = {
+  applicationId: string;
+  resumes: ResumeOptionDTO[] | null; // null while loading
+  linkedResumeId: string | null;
+};
+
+export function JobMatchSection({ applicationId, resumes, linkedResumeId }: Props) {
   const [match, setMatch] = useState<MatchDTO | null>(null);
   const [resumeText, setResumeText] = useState("");
   const [loading, setLoading] = useState(true);
   const [running, setRunning] = useState(false);
   const [editing, setEditing] = useState(false);
+  // null = follow the default (linked resume → newest resume → paste)
+  const [picked, setPicked] = useState<string | null>(null);
+
+  const ids = new Set((resumes ?? []).map((r) => r.id));
+  const fallback = linkedResumeId && ids.has(linkedResumeId) ? linkedResumeId : (resumes?.[0]?.id ?? TEXT);
+  const source = picked && (picked === TEXT || ids.has(picked)) ? picked : fallback;
+  const pickedResume = resumes?.find((r) => r.id === source) ?? null;
 
   useEffect(() => {
     let cancelled = false;
@@ -39,7 +59,7 @@ export function JobMatchSection({ applicationId }: { applicationId: string }) {
       const res = await fetch(`/api/applications/${applicationId}/match`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ resumeText }),
+        body: JSON.stringify(source === TEXT ? { resumeText } : { resumeVersionId: source }),
       });
       const body = await res.json().catch(() => ({}));
       if (!res.ok) {
@@ -49,10 +69,14 @@ export function JobMatchSection({ applicationId }: { applicationId: string }) {
       setMatch(body.match);
       setEditing(false);
       toast.success("Match ready");
+    } catch {
+      toast.error("Network error: couldn't run the match");
     } finally {
       setRunning(false);
     }
   }
+
+  const canRun = !running && (source !== TEXT || resumeText.trim().length >= 100);
 
   return (
     <section className="space-y-3">
@@ -67,23 +91,63 @@ export function JobMatchSection({ applicationId }: { applicationId: string }) {
         )}
       </div>
 
-      {loading ? (
+      {loading || resumes === null ? (
         <p className="text-sm text-muted-foreground">Loading…</p>
       ) : (
         <>
           {editing && (
-            <div className="space-y-2">
-              <Label htmlFor={`resume-${applicationId}`}>Your resume (plain text)</Label>
-              <Textarea
-                id={`resume-${applicationId}`}
-                value={resumeText}
-                onChange={(e) => setResumeText(e.target.value)}
-                rows={8}
-                className="text-xs"
-                placeholder="Paste your resume text here. It's remembered for your next match."
-              />
+            <div className="space-y-3">
+              {resumes.length > 0 ? (
+                <div className="grid gap-1.5">
+                  <Label htmlFor={`match-source-${applicationId}`}>Compare with</Label>
+                  <select
+                    id={`match-source-${applicationId}`}
+                    className={selectClass}
+                    value={source}
+                    onChange={(e) => setPicked(e.target.value)}
+                  >
+                    {resumes.map((r) => (
+                      <option key={r.id} value={r.id}>
+                        {r.title || "Untitled resume"}
+                        {r.id === linkedResumeId ? " (linked)" : ""}
+                      </option>
+                    ))}
+                    <option value={TEXT}>Paste plain text instead</option>
+                  </select>
+                </div>
+              ) : (
+                <p className="text-xs text-muted-foreground">
+                  No resumes yet.{" "}
+                  <Link href="/resumes" className="underline underline-offset-2">
+                    Build one in Resumes
+                  </Link>
+                  , or paste text below.
+                </p>
+              )}
+
+              {source === TEXT ? (
+                <div className="space-y-1.5">
+                  <Label htmlFor={`resume-${applicationId}`}>Your resume (plain text)</Label>
+                  <Textarea
+                    id={`resume-${applicationId}`}
+                    value={resumeText}
+                    onChange={(e) => setResumeText(e.target.value)}
+                    rows={8}
+                    className="text-xs"
+                    placeholder="Paste your resume text here. It's remembered for your next match."
+                  />
+                </div>
+              ) : pickedResume ? (
+                <p className="text-xs text-muted-foreground">
+                  Uses the last saved version of this resume.{" "}
+                  <Link href={`/resumes/${pickedResume.id}`} className="underline underline-offset-2">
+                    Open in editor
+                  </Link>
+                </p>
+              ) : null}
+
               <div className="flex gap-2">
-                <Button size="sm" onClick={run} disabled={running || resumeText.trim().length < 100}>
+                <Button size="sm" onClick={run} disabled={!canRun}>
                   {running ? (
                     <>
                       <Loader2 className="size-4 animate-spin" /> Analysing…
@@ -98,7 +162,9 @@ export function JobMatchSection({ applicationId }: { applicationId: string }) {
                   </Button>
                 )}
               </div>
-              <p className="text-xs text-muted-foreground">Compares against this application&apos;s job description.</p>
+              <p className="text-xs text-muted-foreground">
+                Compares against this application&apos;s saved job description.
+              </p>
             </div>
           )}
 
@@ -120,8 +186,18 @@ function MatchResultView({ match }: { match: MatchDTO }) {
         <p className="text-sm text-muted-foreground">{match.summary}</p>
       </div>
 
-      <Chips title="Matched skills" items={match.matchedSkills} className="bg-emerald-500/10 text-emerald-700 dark:text-emerald-400" />
-      <Chips title="Missing keywords" items={match.missingKeywords} className="bg-red-500/10 text-red-700 dark:text-red-400" />
+      <SourceLine source={match.source} />
+
+      <Chips
+        title="Matched skills"
+        items={match.matchedSkills}
+        className="bg-emerald-500/10 text-emerald-700 dark:text-emerald-400"
+      />
+      <Chips
+        title="Missing keywords"
+        items={match.missingKeywords}
+        className="bg-red-500/10 text-red-700 dark:text-red-400"
+      />
 
       {match.bulletSuggestions.length > 0 && (
         <div className="space-y-2">
@@ -138,6 +214,25 @@ function MatchResultView({ match }: { match: MatchDTO }) {
       <p className="text-xs text-muted-foreground">
         AI estimate, not a guarantee · {new Date(match.createdAt).toLocaleDateString("en-IN")}
       </p>
+    </div>
+  );
+}
+
+function SourceLine({ source }: { source: MatchSource }) {
+  if (source.kind === "text") {
+    return <p className="text-xs text-muted-foreground">Scored against pasted resume text.</p>;
+  }
+  return (
+    <div className="flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
+      <span>
+        Scored against <span className="font-medium text-foreground">{source.title}</span>
+      </span>
+      {source.status === "changed" && (
+        <span className="rounded-md bg-amber-500/10 px-2 py-0.5 text-amber-700 dark:text-amber-400">
+          Resume edited since. Re-run for a fresh score
+        </span>
+      )}
+      {source.status === "deleted" && <span className="rounded-md bg-muted px-2 py-0.5">Resume deleted</span>}
     </div>
   );
 }

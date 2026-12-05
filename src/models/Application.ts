@@ -29,7 +29,7 @@ const applicationSchema = new Schema(
     referral: { name: String, contact: String },
     recruiter: { name: String, email: String, linkedin: String },
     notes: String,
-    resumeVersionId: { type: Schema.Types.ObjectId, ref: "ResumeVersion" }, // ResumeForge hook
+    resumeVersionId: { type: Schema.Types.ObjectId, ref: "Resume", default: null }, // ResumeForge: Resume._id
     timeline: [timelineSchema],
   },
   { timestamps: true }

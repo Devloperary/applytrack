@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import Link from "next/link";
 import { ExternalLink, Trash2 } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
@@ -25,6 +26,7 @@ import {
   type Status,
 } from "@/lib/constants";
 import type { FullApplication, TimelineEntry } from "@/lib/types";
+import type { ApplicationResumeDTO, ResumeOptionDTO } from "@/lib/resume-types";
 
 type Props = {
   id: string | null;
@@ -79,6 +81,7 @@ function SheetBody({
   onChanged,
 }: Props & { id: string }) {
   const [app, setApp] = useState<FullApplication | null>(null);
+  const [resumeData, setResumeData] = useState<ApplicationResumeDTO | null>(null);
   const [tab, setTab] = useState<Tab>("details");
   const [saving, setSaving] = useState(false);
   const [confirmDelete, setConfirmDelete] = useState(false);
@@ -100,6 +103,26 @@ function SheetBody({
     }
 
     void load();
+    return () => {
+      active = false;
+    };
+  }, [id]);
+
+  // Linked resume + resume list, shared by the Details picker and Job match
+  useEffect(() => {
+    let active = true;
+
+    async function loadResumes() {
+      const res = await fetch(`/api/applications/${id}/resume`);
+      if (!active) return;
+      if (!res.ok) {
+        setResumeData({ resumeVersionId: null, resumes: [] });
+        return;
+      }
+      setResumeData(await res.json());
+    }
+
+    void loadResumes();
     return () => {
       active = false;
     };
@@ -191,6 +214,28 @@ function SheetBody({
     if (updated.ok) setApp(await updated.json());
     setReminderKey((k) => k + 1);
     onChanged();
+  }
+
+  // Optimistic: show the new link straight away, roll back on failure
+  async function linkResume(next: string | null) {
+    if (!resumeData || next === resumeData.resumeVersionId) return;
+    const previous = resumeData.resumeVersionId;
+    setResumeData({ ...resumeData, resumeVersionId: next });
+
+    const res = await fetch(`/api/applications/${id}/resume`, {
+      method: "PUT",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ resumeVersionId: next }),
+    });
+    if (!res.ok) {
+      setResumeData((d) => (d ? { ...d, resumeVersionId: previous } : d));
+      const body = await res.json().catch(() => ({}));
+      toast.error(body.error ?? "Couldn't update the linked resume");
+      return;
+    }
+    toast.success(next ? "Resume linked" : "Resume unlinked");
+    const updated = await fetch(`/api/applications/${id}`); // timeline has a new note
+    if (updated.ok) setApp(await updated.json());
   }
 
   async function onDelete() {
@@ -290,6 +335,12 @@ function SheetBody({
           tab !== "details" && "hidden",
         )}
       >
+        <ResumeLinkField
+          value={resumeData?.resumeVersionId ?? null}
+          resumes={resumeData?.resumes ?? null}
+          onChange={linkResume}
+        />
+
         <form id={formId} onSubmit={onSave} className="grid gap-4">
           <SectionTitle>Details</SectionTitle>
           <div className="grid gap-4 sm:grid-cols-2">
@@ -389,9 +440,9 @@ function SheetBody({
       {/* ── Job match ── */}
       <div
         role="tabpanel"
-        className={cn(" p-4 flex flex-col gap-6 py-6", tab !== "match" && "hidden")}
+        className={cn("flex flex-col gap-6 px-4 py-6", tab !== "match" && "hidden")}
       >
-        <div className="grid gap-3 px-4">
+        <div className="grid gap-3">
           <Field label="Job description">
             {/* form={formId} makes this box part of the Details form */}
             <Textarea
@@ -417,7 +468,12 @@ function SheetBody({
             </p>
           </div>
         </div>
-        <JobMatchSection key={id} applicationId={id} />
+        <JobMatchSection
+          key={id}
+          applicationId={id}
+          resumes={resumeData?.resumes ?? null}
+          linkedResumeId={resumeData?.resumeVersionId ?? null}
+        />
       </div>
 
       {/* ── Activity ── */}
@@ -439,6 +495,60 @@ function SheetBody({
         </section>
       </div>
     </>
+  );
+}
+
+function ResumeLinkField({
+  value,
+  resumes,
+  onChange,
+}: {
+  value: string | null;
+  resumes: ResumeOptionDTO[] | null;
+  onChange: (id: string | null) => void;
+}) {
+  return (
+    <section className="grid gap-2">
+      <SectionTitle>Resume used</SectionTitle>
+      <div className="flex items-center gap-2">
+        <select
+          aria-label="Resume used for this application"
+          className={selectClass}
+          value={value ?? ""}
+          disabled={resumes === null}
+          onChange={(e) => onChange(e.target.value || null)}
+        >
+          <option value="">{resumes === null ? "Loading…" : "No resume linked"}</option>
+          {(resumes ?? []).map((r) => (
+            <option key={r.id} value={r.id}>
+              {r.title || "Untitled resume"}
+              {r.targetRole ? ` — ${r.targetRole}` : ""}
+            </option>
+          ))}
+        </select>
+        {value ? (
+          <Link
+            href={`/resumes/${value}`}
+            className="shrink-0 text-sm text-muted-foreground underline-offset-2 hover:text-foreground hover:underline"
+          >
+            Open
+          </Link>
+        ) : null}
+      </div>
+      <p className="text-xs text-muted-foreground">
+        {resumes && resumes.length === 0 ? (
+          <>
+            No resumes yet.{" "}
+            <Link href="/resumes" className="underline underline-offset-2">
+              Create one in Resumes
+            </Link>
+            .
+          </>
+        ) : (
+          "Saved straight away. Job match uses this resume by default."
+        )}
+      </p>
+    </section>
   );
 }
 

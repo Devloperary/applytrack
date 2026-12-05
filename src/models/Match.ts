@@ -4,7 +4,12 @@ const MatchSchema = new Schema(
   {
     userId: { type: String, required: true },
     applicationId: { type: Schema.Types.ObjectId, ref: "Application", required: true },
+    // Exact text sent to the AI (pasted, or generated from a resume version)
     resumeText: { type: String, required: true },
+    // Set when the match used a saved resume; null for pasted text
+    resumeVersionId: { type: Schema.Types.ObjectId, ref: "Resume", default: null },
+    resumeTitle: { type: String, default: "" }, // kept so the result still reads well if the resume is deleted
+    resumeUpdatedAt: { type: Date, default: null }, // resume version at match time → "edited since" check
     model: { type: String, default: null },
     score: { type: Number, required: true },
     summary: { type: String, default: "" },
