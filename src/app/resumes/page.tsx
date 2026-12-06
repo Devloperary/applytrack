@@ -9,7 +9,6 @@ import { listResumes } from "@/lib/resume-queries";
 export default function ResumesPage() {
   return (
     <>
-      <AppHeader active="resumes" />
       <main className="mx-auto max-w-[1600px] space-y-6 px-6 py-8">
         <div className="flex flex-wrap items-end justify-between gap-4">
           <div>

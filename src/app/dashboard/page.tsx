@@ -7,7 +7,6 @@ import { Reminder } from "@/models/Reminder";
 import { STATUSES, type Status, type ReminderType } from "@/lib/constants";
 import { addDays, daysBetween, startOfTodayUTC } from "@/lib/dates";
 import type { ApplicationCard, ReminderItem } from "@/lib/types";
-import { AppHeader } from "@/components/app-header";
 import { AddApplicationDialog } from "@/components/add-application-dialog";
 import { TestDigestButton } from "@/components/test-digest-button";
 import { StatsRow } from "@/components/stats-row";
@@ -17,7 +16,7 @@ import { KanbanBoard } from "@/components/kanban-board";
 export default function Home() {
   return (
     <>
-      <AppHeader />
+      
       <main className="mx-auto max-w-[1600px] space-y-6 px-6 py-8">
         <div className="flex flex-wrap items-end justify-between gap-4">
           <div>
