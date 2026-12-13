@@ -24,7 +24,7 @@ export default function Home() {
             <p className="text-sm text-muted-foreground">Track every opportunity from wishlist to offer.</p>
           </div>
           <div className="flex gap-2">
-            <TestDigestButton />
+            {process.env.NODE_ENV === "development" && <TestDigestButton />}
             <AddApplicationDialog />
           </div>
         </div>

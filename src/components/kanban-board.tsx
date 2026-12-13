@@ -10,7 +10,7 @@ import {
 import { SortableContext, arrayMove, sortableKeyboardCoordinates, verticalListSortingStrategy } from "@dnd-kit/sortable";
 import { toast } from "sonner";
 import { cn } from "@/lib/utils";
-import { STATUSES, STATUS_LABELS, STATUS_DOT, type Status } from "@/lib/constants";
+import { STATUSES, STATUS_LABELS, STATUS_DOT, STATUS_EMPTY_TEXT, type Status } from "@/lib/constants";
 import type { ApplicationCard } from "@/lib/types";
 import { CardView, SortableCard } from "@/components/application-card";
 import { ApplicationSheet } from "@/components/application-sheet";
@@ -183,8 +183,8 @@ function Column({ status, cards, onOpen }: { status: Status; cards: ApplicationC
           className={cn("flex min-h-28 flex-1 flex-col gap-2 rounded-lg transition-colors", isOver && "bg-muted")}
         >
           {cards.length === 0 ? (
-            <div className="flex h-28 items-center justify-center rounded-lg border border-dashed text-xs text-muted-foreground">
-              Drop here
+            <div className="flex h-28 items-center justify-center rounded-lg border border-dashed px-3 text-center text-xs text-muted-foreground">
+              {STATUS_EMPTY_TEXT[status]}
             </div>
           ) : (
             cards.map((card) => <SortableCard key={card.id} card={card} onOpen={onOpen} />)

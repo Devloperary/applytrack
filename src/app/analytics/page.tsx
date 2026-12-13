@@ -8,8 +8,19 @@ import { BarList } from "@/components/analytics/bar-list";
 import { RangeTabs } from "@/components/analytics/range-tabs";
 import { WeeklyChart } from "@/components/analytics/weekly-chart";
 import { getAnalytics, parseRange } from "@/lib/analytics";
+import { STATUS_COLOR } from "@/lib/constants";
 
 export const metadata = { title: "Analytics · ApplyTrack" };
+
+const LABEL_COLOR: Record<string, string> = {
+  Wishlist: STATUS_COLOR.wishlist,
+  Applied: STATUS_COLOR.applied,
+  "Online assessment": STATUS_COLOR.oa,
+  Assessment: STATUS_COLOR.oa,
+  Interview: STATUS_COLOR.interview,
+  Offer: STATUS_COLOR.offer,
+  Rejected: STATUS_COLOR.rejected,
+};
 
 type SearchParams = Promise<{ range?: string | string[] }>;
 
@@ -70,7 +81,7 @@ async function AnalyticsContent({ searchParams }: { searchParams: SearchParams }
           <div className="grid gap-4 lg:grid-cols-2">
             <Panel title="Funnel" description="Share of sent applications that reached each stage">
               <BarList
-                items={data.funnel.map((s) => ({ label: s.label, value: s.count, hint: pct(s.pct) }))}
+                items={data.funnel.map((s) => ({ label: s.label, value: s.count, hint: pct(s.pct), color: LABEL_COLOR[s.label] }))}
                 emptyText="Move a card to Applied to start the funnel."
               />
             </Panel>
@@ -87,7 +98,7 @@ async function AnalyticsContent({ searchParams }: { searchParams: SearchParams }
             </Panel>
 
             <Panel title="Current status" description="Where every tracked application is now">
-              <BarList items={data.byStatus.map((s) => ({ label: s.label, value: s.count }))} />
+              <BarList items={data.byStatus.map((s) => ({ label: s.label, value: s.count, color: LABEL_COLOR[s.label] }))} />
             </Panel>
 
             <Panel title="Average time in each stage" description="Days spent in a column before moving on">

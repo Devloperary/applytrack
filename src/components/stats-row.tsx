@@ -14,7 +14,7 @@ export function StatsRow({ cards }: { cards: ApplicationCard[] }) {
   return (
     <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
       {stats.map(({ label, value, icon: Icon }) => (
-        <div key={label} className="rounded-xl border bg-card p-4 shadow-sm">
+        <div key={label} className="rounded-xl border bg-card p-4">
           <div className="flex items-center justify-between text-sm text-muted-foreground">
             {label}
             <Icon className="size-4" />

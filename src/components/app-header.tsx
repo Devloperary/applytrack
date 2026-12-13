@@ -9,8 +9,7 @@ import { Menu, X } from "lucide-react";
 import { cn } from "@/lib/utils";
 
 const LINKS = [
-  { label: "Home", href: "/" },
-  { label: "Dashboard", href: "/dashboard" },
+  { label: "Applications", href: "/dashboard" },
   { label: "Analytics", href: "/analytics" },
   { label: "Resumes", href: "/resumes" },
 ];
@@ -33,7 +32,7 @@ export function AppHeader() {
           href="/dashboard"
           className="flex items-center gap-2 font-semibold text-neutral-900"
         >
-          <span className="m-1 grid size-10 place-items-center rounded-xl bg-[#167D8D] text-sm font-bold text-white shadow-sm">
+          <span className="m-1 grid size-10 place-items-center rounded-xl bg-primary text-sm font-bold text-primary-foreground shadow-sm">
             AT
           </span>
           <span className="text-base tracking-tight">ApplyTrack</span>
@@ -60,7 +59,7 @@ export function AppHeader() {
                     className={cn(
                       "group relative block py-2 text-sm font-medium transition-colors",
                       active
-                        ? "text-[#167D8D]"
+                        ? "text-primary"
                         : "text-neutral-500 hover:text-neutral-900",
                     )}
                   >
@@ -70,7 +69,7 @@ export function AppHeader() {
                       className={cn(
                         "absolute inset-x-0 -bottom-0.5 h-[2px] rounded-full transition-all duration-300",
                         active
-                          ? "bg-[#167D8D]"
+                          ? "bg-primary"
                           : "bg-transparent group-hover:bg-neutral-300",
                       )}
                     />
@@ -88,7 +87,7 @@ export function AppHeader() {
               <Link
                 href="/sign-up"
                 onClick={() => setOpen(false)}
-                className="block rounded-lg border border-[#167D8D] bg-white px-3 py-2.5 text-center text-sm font-medium text-[#167D8D] transition hover:bg-[#167D8D]/5"
+                className="block rounded-lg border border-primary bg-white px-3 py-2.5 text-center text-sm font-medium text-primary transition hover:bg-primary/5"
               >
                 Sign up
               </Link>
@@ -96,7 +95,7 @@ export function AppHeader() {
               <Link
                 href="/sign-in"
                 onClick={() => setOpen(false)}
-                className="block rounded-lg bg-[#167D8D] px-3 py-2.5 text-center text-sm font-medium text-white transition hover:bg-[#126977]"
+                className="block rounded-lg bg-primary px-3 py-2.5 text-center text-sm font-medium text-primary-foreground transition hover:bg-primary/90"
               >
                 Sign in
               </Link>
@@ -147,7 +146,7 @@ export function AppHeader() {
                       className={cn(
                         "block rounded-lg px-3 py-2.5 text-sm font-medium transition-colors",
                         active
-                          ? "bg-[#167D8D]/10 text-[#167D8D]"
+                          ? "bg-primary/10 text-primary"
                           : "text-neutral-600 hover:bg-neutral-100",
                       )}
                     >
@@ -163,7 +162,7 @@ export function AppHeader() {
                     <Link
                       href="/sign-up"
                       onClick={() => setOpen(false)}
-                      className="block rounded-lg border border-[#167D8D] bg-white px-3 py-2.5 text-center text-sm font-medium text-[#167D8D] transition hover:bg-[#167D8D]/5"
+                      className="block rounded-lg border border-primary bg-white px-3 py-2.5 text-center text-sm font-medium text-primary transition hover:bg-primary/5"
                     >
                       Sign up
                     </Link>
@@ -171,7 +170,7 @@ export function AppHeader() {
                     <Link
                       href="/sign-in"
                       onClick={() => setOpen(false)}
-                      className="block rounded-lg bg-[#167D8D] px-3 py-2.5 text-center text-sm font-medium text-white transition hover:bg-[#126977]"
+                      className="block rounded-lg bg-primary px-3 py-2.5 text-center text-sm font-medium text-primary-foreground transition hover:bg-primary/90"
                     >
                       Sign in
                     </Link>
